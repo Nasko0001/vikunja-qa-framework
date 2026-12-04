@@ -1,0 +1,160 @@
+# Local stack for the Vikunja QA framework.
+#
+# Profiles:
+#   sut    Vikunja + Postgres (system under test). CI starts only this one.
+#   tools  SquashTM, MantisBT, Allure server (management and reporting tools).
+#
+# Usage (from the infra/ folder):
+#   docker compose --env-file .env up -d                      # profiles from COMPOSE_PROFILES in .env
+#   docker compose --env-file .env --profile sut up -d        # Vikunja only
+#   docker compose --env-file .env down                       # stop (data is kept in the named volumes)
+#   Warning: `down -v` deletes ALL named volumes of this project (Vikunja, SquashTM and MantisBT data).
+services:
+  # ---------------------------------------------------------------- system under test
+  # One-shot: the Vikunja image runs as UID 1000, a fresh named volume is owned by root.
+  vikunja-init:
+    profiles: ["sut"]
+    image: busybox:1.37
+    container_name: vikunja-init
+    user: "0:0"
+    command: ["sh", "-c", "chown -R 1000:0 /app/vikunja/files"]
+    volumes:
+      - vikunja_files:/app/vikunja/files
+
+  vikunja:
+    profiles: ["sut"]
+    image: vikunja/vikunja:${VIKUNJA_VERSION}
+    container_name: vikunja-sut
+    depends_on:
+      vikunja-init:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    ports:
+      - "${VIKUNJA_PORT}:3456"
+    environment:
+      VIKUNJA_SERVICE_PUBLICURL: ${VIKUNJA_PUBLIC_URL}
+      VIKUNJA_SERVICE_SECRET: ${VIKUNJA_JWT_SECRET}
+      VIKUNJA_SERVICE_ENABLEREGISTRATION: "true"
+      VIKUNJA_DATABASE_TYPE: postgres
+      VIKUNJA_DATABASE_HOST: db
+      VIKUNJA_DATABASE_USER: ${POSTGRES_USER}
+      VIKUNJA_DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      VIKUNJA_DATABASE_DATABASE: ${POSTGRES_DB}
+    volumes:
+      - vikunja_files:/app/vikunja/files
+    restart: unless-stopped
+
+  db:
+    profiles: ["sut"]
+    image: postgres:${POSTGRES_VERSION}
+    container_name: vikunja-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - vikunja_db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- test management
+  # SquashTM 16 is published for linux/amd64 only (no arm64 build).
+  squash-db:
+    profiles: ["tools"]
+    image: postgres:${SQUASH_POSTGRES_VERSION}
+    container_name: qa-squash-db
+    environment:
+      POSTGRES_USER: ${SQUASH_DB_USER}
+      POSTGRES_PASSWORD: ${SQUASH_DB_PASSWORD}
+      POSTGRES_DB: ${SQUASH_DB_NAME}
+    volumes:
+      - squash_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${SQUASH_DB_USER} -d ${SQUASH_DB_NAME}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  squash:
+    profiles: ["tools"]
+    image: squashtest/squash:${SQUASH_VERSION}
+    container_name: qa-squash-tm
+    platform: linux/amd64
+    depends_on:
+      squash-db:
+        condition: service_healthy
+    ports:
+      - "${SQUASH_PORT}:8080"
+    environment:
+      SQTM_DB_TYPE: postgresql
+      SQTM_DB_HOST: squash-db
+      SQTM_DB_PORT: "5432"
+      SQTM_DB_NAME: ${SQUASH_DB_NAME}
+      SQTM_DB_SCHEMA: public
+      SQTM_DB_USERNAME: ${SQUASH_DB_USER}
+      SQTM_DB_PASSWORD: ${SQUASH_DB_PASSWORD}
+      SQUASH_REST_API_JWT_SECRET: ${SQUASH_JWT_SECRET}
+    volumes:
+      - squash_logs:/opt/squash-tm/logs
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- defect tracking
+  mantis-db:
+    profiles: ["tools"]
+    image: mariadb:${MANTIS_MARIADB_VERSION}
+    container_name: qa-mantis-db
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MANTIS_DB_ROOT_PASSWORD}
+      MARIADB_DATABASE: ${MANTIS_DB_NAME}
+      MARIADB_USER: ${MANTIS_DB_USER}
+      MARIADB_PASSWORD: ${MANTIS_DB_PASSWORD}
+    volumes:
+      - mantis_db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  mantis:
+    profiles: ["tools"]
+    build:
+      context: ./mantis
+      args:
+        MANTIS_VERSION: ${MANTIS_VERSION}
+    image: qa-mantisbt:${MANTIS_VERSION}
+    container_name: qa-mantis
+    depends_on:
+      mantis-db:
+        condition: service_healthy
+    ports:
+      - "${MANTIS_PORT}:80"
+    volumes:
+      - mantis_config:/var/www/html/config
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- reporting
+  reports:
+    profiles: ["tools"]
+    image: nginx:${REPORTS_NGINX_VERSION}
+    container_name: qa-reports
+    ports:
+      - "${REPORTS_PORT}:80"
+    volumes:
+      - ../reports:/usr/share/nginx/html:ro
+    restart: unless-stopped
+
+volumes:
+  vikunja_files:
+  vikunja_db:
+  squash_db:
+  squash_logs:
+  mantis_db:
+  mantis_config:
