@@ -1,0 +1,37 @@
+{
+  "name": "vikunja-qa-framework",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-level automated test framework for Vikunja v2.8.0 (smoke, contract, integration, end to end, performance)",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:g0 && npm run test:g1 && npm run test:serial",
+    "test:g0": "jest --selectProjects smoke contract --runInBand",
+    "test:g1": "jest --selectProjects integration --runInBand",
+    "test:serial": "jest --selectProjects serial --runInBand",
+    "test:smoke": "jest --selectProjects smoke --runInBand",
+    "test:contract": "jest --selectProjects contract --runInBand",
+    "test:integration": "jest --selectProjects integration --runInBand",
+    "report": "allure generate ../allure-results --config allurerc.mjs",
+    "clean": "node -e \"require('fs').rmSync('../allure-results',{recursive:true,force:true})\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@swc/core": "^1.16.22",
+    "@swc/jest": "^0.2.39",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.20.5",
+    "allure": "^3.33.0",
+    "allure-jest": "^3.15.0",
+    "allure-js-commons": "^3.15.0",
+    "jest": "^29.7.0",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "axios": "^1.21.1",
+    "dotenv": "^16.6.1",
+    "zod": "^3.25.76"
+  }
+}
