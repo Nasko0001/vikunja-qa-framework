@@ -43,13 +43,13 @@ export function deleteProject(token, id) {
 /**
  * Thresholds from the stored baseline of the same environment AND profile (a baseline of one load shape says nothing about
  * another one). Latency thresholds are applied only when a baseline of that profile exists (design section 1): p95 at most 1.5 times the
- * baseline, error rate below 1 percent. Without a baseline file the run records one and applies only the error rate.
+ * baseline, error rate below 1 percent. Without a baseline file only the error rate is applied; --record-baseline writes one.
  */
 export function thresholdsFrom(baselineText, names, factor = 1.5) {
   const thresholds = { http_req_failed: ['rate<0.01'], checks: ['rate>0.99'] };
   // k6 keeps a tagged sub-metric only when a threshold names it: an always-true one makes every request name measurable.
   for (const name of names) thresholds[`http_req_duration{name:${name}}`] = ['max>=0'];
-  let note = 'no baseline for this environment: thresholds limited to error rate; the run records one';
+  let note = 'no baseline for this environment: thresholds limited to error rate (--record-baseline writes one)';
   if (baselineText) {
     const baseline = JSON.parse(baselineText);
     for (const name of names) {

@@ -12,7 +12,7 @@
     "test:smoke": "jest --selectProjects smoke --runInBand",
     "test:contract": "jest --selectProjects contract --runInBand",
     "test:integration": "jest --selectProjects integration --runInBand",
-    "report": "allure generate ../allure-results --config allurerc.mjs",
+    "report": "allure generate ../allure-results --config allurerc.mjs --clean",
     "clean": "node -e \"require('fs').rmSync('../allure-results',{recursive:true,force:true})\""
   },
   "engines": {
