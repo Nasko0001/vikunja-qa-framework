@@ -8,8 +8,51 @@
 #   docker compose --env-file .env up -d                      # profiles from COMPOSE_PROFILES in .env
 #   docker compose --env-file .env --profile sut up -d        # Vikunja only
 #   docker compose --env-file .env down                       # stop (data is kept in the named volumes)
+# The check-*-secrets services stop the start while a secret is empty or still `change-me`
+# (read the message with `docker compose --env-file .env logs check-sut-secrets check-tools-secrets`).
 #   Warning: `down -v` deletes ALL named volumes of this project (Vikunja, SquashTM and MantisBT data).
 services:
+  # ---------------------------------------------------------------- secrets check (one-shot, runs before the databases)
+  check-sut-secrets:
+    profiles: ["sut"]
+    image: busybox:1.37
+    environment:
+      VIKUNJA_JWT_SECRET: ${VIKUNJA_JWT_SECRET:-}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    command:
+      - sh
+      - -c
+      - |
+        for name in VIKUNJA_JWT_SECRET POSTGRES_PASSWORD; do
+          value=$$(printenv "$$name")
+          if [ -z "$$value" ] || [ "$$value" = "change-me" ]; then
+            echo "Refusing to start: set $$name in infra/.env" >&2
+            failed=1
+          fi
+        done
+        [ -z "$$failed" ]
+
+  check-tools-secrets:
+    profiles: ["tools"]
+    image: busybox:1.37
+    environment:
+      SQUASH_DB_PASSWORD: ${SQUASH_DB_PASSWORD:-}
+      SQUASH_JWT_SECRET: ${SQUASH_JWT_SECRET:-}
+      MANTIS_DB_PASSWORD: ${MANTIS_DB_PASSWORD:-}
+      MANTIS_DB_ROOT_PASSWORD: ${MANTIS_DB_ROOT_PASSWORD:-}
+    command:
+      - sh
+      - -c
+      - |
+        for name in SQUASH_DB_PASSWORD SQUASH_JWT_SECRET MANTIS_DB_PASSWORD MANTIS_DB_ROOT_PASSWORD; do
+          value=$$(printenv "$$name")
+          if [ -z "$$value" ] || [ "$$value" = "change-me" ]; then
+            echo "Refusing to start: set $$name in infra/.env" >&2
+            failed=1
+          fi
+        done
+        [ -z "$$failed" ]
+
   # ---------------------------------------------------------------- system under test
   # One-shot: the Vikunja image runs as UID 1000, a fresh named volume is owned by root.
   vikunja-init:
@@ -49,6 +92,9 @@ services:
     profiles: ["sut"]
     image: postgres:${POSTGRES_VERSION}
     container_name: vikunja-db
+    depends_on:
+      check-sut-secrets:
+        condition: service_completed_successfully
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -68,6 +114,9 @@ services:
     profiles: ["tools"]
     image: postgres:${SQUASH_POSTGRES_VERSION}
     container_name: qa-squash-db
+    depends_on:
+      check-tools-secrets:
+        condition: service_completed_successfully
     environment:
       POSTGRES_USER: ${SQUASH_DB_USER}
       POSTGRES_PASSWORD: ${SQUASH_DB_PASSWORD}
@@ -109,6 +158,9 @@ services:
     profiles: ["tools"]
     image: mariadb:${MANTIS_MARIADB_VERSION}
     container_name: qa-mantis-db
+    depends_on:
+      check-tools-secrets:
+        condition: service_completed_successfully
     environment:
       MARIADB_ROOT_PASSWORD: ${MANTIS_DB_ROOT_PASSWORD}
       MARIADB_DATABASE: ${MANTIS_DB_NAME}

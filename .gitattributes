@@ -1,0 +1,2 @@
+# LF in the repository and in every checkout: the files are read by Linux containers and CI runners.
+* text=auto eol=lf
