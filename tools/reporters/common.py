@@ -21,7 +21,8 @@ def read_env():
 
 
 def load_results(folder=RESULTS):
-    """One entry per test case identifier. When a case has several results (retries, a re-run of one file) the latest wins."""
+    """One entry per test case identifier. Per browser, the latest result wins (retries, a re-run of one file); a case run on
+    several browsers then takes its worst result, so it is passed only when it passed on all of them."""
     latest = {}
     for path in glob.glob(os.path.join(folder, "*-result.json")):
         r = json.load(open(path, encoding="utf-8"))
@@ -42,9 +43,15 @@ def load_results(folder=RESULTS):
             "steps": [s.get("name", "") for s in r.get("steps", [])], "failed_step": next((s.get("name") for s in r.get("steps", []) if s.get("status") in ("failed", "broken")), None),
             "attachments": [a.get("source") for a in r.get("attachments", [])],
         }
-        if tc not in latest or entry["start"] > latest[tc]["start"]:
-            latest[tc] = entry
-    return latest
+        browser = next((p.get("value", "") for p in r.get("parameters", []) if p.get("name") == "browser"), "")
+        key = (tc, browser)
+        if key not in latest or entry["start"] > latest[key]["start"]:
+            latest[key] = entry
+    cases = {}
+    for (tc, _), entry in sorted(latest.items()):
+        if tc not in cases or SEVERITY_ORDER.get(entry["status"], 2) > SEVERITY_ORDER.get(cases[tc]["status"], 2):
+            cases[tc] = entry
+    return cases
 
 
 def plain(text, limit=1500):

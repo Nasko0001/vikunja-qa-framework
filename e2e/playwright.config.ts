@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 /**
- * Level 3 end-to-end suite (docs/test-design/e2e-suite.md): Chromium only, one worker, pre-authenticated storage state
+ * Level 3 end-to-end suite (docs/test-design/e2e-suite.md): Chromium, Firefox and WebKit, one worker, pre-authenticated storage state
  * per user (token injection, no extra sign-in), trace on first retry, screenshot and video kept on failure.
  */
 export default defineConfig({
@@ -20,5 +20,9 @@ export default defineConfig({
     video: 'retain-on-failure',
     viewport: { width: 1400, height: 900 },
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    { name: 'firefox', use: { browserName: 'firefox' } },
+    { name: 'webkit', use: { browserName: 'webkit' } },
+  ],
 });
