@@ -41,7 +41,7 @@ Sign-in and registration are limited to 10 per minute per IP address. An in-proc
 1. Smoke (4 cases) then contract (4 cases): gate G0.
 2. Integration, one worker, files in this order: ISO, SHR, INH, REL, KAN, TRH, CSV, AUT-01 (gate G1 up to here).
 3. **Serial stage**: TC-INT-AUT-02 (account lock, long), then TC-INT-AUT-03 (rate limit, last, because it blocks every sign-in from the runner for about a minute).
-4. Nightly: end to end, then performance.
+4. The nightly run takes every level, in this order: smoke, contract, integration, end to end, performance, and the serial stage last.
 
 ### 1.7 Waiting
 No fixed sleeps. A `waitFor(condition, timeout, interval)` helper polls and fails with the last observed value. Allowed waits: the CSV import status (until a **new** run has finished, timeout 60 s), token expiry (poll until 401, timeout 15 s), the rate-limit window (computed from the gate, not guessed).

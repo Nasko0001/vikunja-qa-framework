@@ -1,0 +1,93 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '17 1 * * *' # 01:17 UTC every night
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare
+
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+        with:
+          k6-version: 2.0.0
+
+      - name: Install the three browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+        working-directory: e2e
+
+      # A smoke failure stops the run. After a green smoke, every level runs even if an earlier one failed,
+      # so that one night reports everything.
+      - name: Smoke
+        id: smoke
+        run: npm run --prefix tests test:smoke
+
+      - name: Contract
+        run: npm run --prefix tests test:contract
+
+      - name: Integration
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        run: npm run --prefix tests test:integration
+
+      - name: End to end on Chromium, Firefox and WebKit
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        run: npm test --prefix e2e
+
+      - name: Performance, task listing
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        run: node perf/run.mjs tc-perf-01 ci
+        env:
+          PERF_ENV: ci
+
+      - name: Performance, concurrent creation
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        run: node perf/run.mjs tc-perf-02 ci
+        env:
+          PERF_ENV: ci
+
+      # Last: the rate limit test blocks every sign-in from the runner for about a minute.
+      - name: Serial stage, account lock and rate limit
+        if: ${{ !cancelled() && steps.smoke.outcome == 'success' }}
+        run: npm run --prefix tests test:serial
+
+      - name: Restore the report history
+        if: ${{ !cancelled() }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: allure-history.jsonl
+          key: allure-history-${{ github.run_id }}
+          restore-keys: allure-history-
+
+      - uses: ./.github/actions/report
+        if: ${{ !cancelled() }}
+
+      - name: Save the report history
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: allure-history.jsonl
+          key: allure-history-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Keep the browser traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-evidence
+          path: e2e/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

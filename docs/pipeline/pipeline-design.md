@@ -13,7 +13,7 @@ Version 1.0, draft for review. How the test levels of the QAP run automatically 
 |---|---|---|---|---|
 | `pull-request` | pull request to `main` | type check, smoke, contract | G0 | 10 min |
 | `main` | push to `main` | type check, smoke, contract, integration | G1 | 15 min |
-| `nightly` | every night, and on demand | smoke, contract, integration, serial stage, end to end on three browsers, performance (`ci` profile) | nightly | 40 min |
+| `nightly` | every night, and on demand | smoke, contract, integration, end to end on three browsers, performance (`ci` profile), serial stage last | nightly | 40 min |
 
 A push that changes only documents (`docs/**`, `*.md`) starts no test run. A new push cancels the run still in progress for the same branch. The soak profile stays manual.
 
