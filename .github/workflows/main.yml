@@ -1,0 +1,39 @@
+name: Main (G1)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare
+
+      - name: Smoke
+        run: npm run --prefix tests test:smoke
+
+      - name: Contract
+        run: npm run --prefix tests test:contract
+
+      - name: Integration
+        run: npm run --prefix tests test:integration
+
+      - uses: ./.github/actions/report
+        if: ${{ !cancelled() }}

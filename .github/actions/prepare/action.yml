@@ -1,0 +1,55 @@
+name: Prepare the system under test
+description: Throwaway Vikunja instance with generated secrets, installed packages and the two test users.
+runs:
+  using: composite
+  steps:
+    - name: Create infra/.env with secrets generated for this run
+      shell: bash
+      run: |
+        cp infra/.env.example infra/.env
+        sed -i 's/^COMPOSE_PROFILES=.*/COMPOSE_PROFILES=sut/' infra/.env
+        while grep -q '=change-me$' infra/.env; do
+          secret=$(openssl rand -hex 24)
+          echo "::add-mask::$secret"
+          sed -i "0,/=change-me$/s//=$secret/" infra/.env
+        done
+
+    - name: Start Vikunja and PostgreSQL
+      shell: bash
+      working-directory: infra
+      run: |
+        docker compose --env-file .env up -d
+        for attempt in $(seq 1 60); do
+          curl -fsS http://localhost:3456/api/v1/info > /dev/null && exit 0
+          sleep 2
+        done
+        echo "Vikunja did not answer within two minutes" >&2
+        exit 1
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 26
+        cache: npm
+        cache-dependency-path: |
+          tests/package-lock.json
+          e2e/package-lock.json
+
+    - name: Install packages
+      shell: bash
+      run: |
+        npm ci --prefix tests --no-audit --no-fund
+        npm ci --prefix e2e --no-audit --no-fund
+
+    - name: Create the test users
+      shell: bash
+      run: |
+        node tools/bootstrap/create-test-users.mjs --env-file infra/.env
+        # Registering and signing in both users used 4 of the 10 authentication calls allowed per minute:
+        # record them so that the authentication gate of the tests counts them.
+        node -e "require('fs').writeFileSync('tests/.auth-calls.json', JSON.stringify(Array(4).fill(Date.now())))"
+
+    - name: Type check
+      shell: bash
+      run: |
+        npm run --prefix tests typecheck
+        npm run --prefix e2e typecheck

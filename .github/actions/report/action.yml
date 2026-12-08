@@ -1,0 +1,29 @@
+name: Publish the test report
+description: Allure report and traceability matrix as an artifact; the Vikunja log when the run failed.
+runs:
+  using: composite
+  steps:
+    - name: Build the Allure report and the traceability matrix
+      shell: bash
+      run: |
+        npm run --prefix tests report
+        python3 tools/reporters/trace_report.py
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: test-report
+        path: reports/
+        retention-days: 7
+
+    - name: Collect the Vikunja log
+      if: failure()
+      shell: bash
+      working-directory: infra
+      run: docker compose --env-file .env logs --no-color vikunja > ../vikunja.log
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: failure()
+      with:
+        name: vikunja-log
+        path: vikunja.log
+        retention-days: 7
