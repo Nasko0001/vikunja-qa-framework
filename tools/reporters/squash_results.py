@@ -15,7 +15,7 @@ from common import load_results, plain, read_env  # noqa: E402
 
 CAMPAIGN = "Automated runs"
 STATUS = {"passed": "SUCCESS", "failed": "FAILURE", "broken": "FAILURE", "skipped": "BLOCKED"}
-GATES = {"G0": "smoke and contract (pull request)", "G1": "integration (push to main)", "NIGHTLY": "end to end and performance", "FULL": "all levels (on demand)"}
+GATES = {"G0": "smoke and contract (pull request)", "G1": "integration (push to main)", "NIGHTLY": "every level", "FULL": "all levels (on demand)"}
 
 
 def main():

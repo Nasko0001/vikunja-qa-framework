@@ -5,8 +5,8 @@
 | Field | Value |
 |---|---|
 | Document | QAP |
-| Version | 1.0 (draft for review) |
-| Date | 2026-11-21 |
+| Version | 1.1 (draft for review) |
+| Date | 2026-12-08 |
 | System under test | Vikunja **v2.8.0** (source commit `6e788bf87cebe50e2b8d034b213fcf94ae5449ee`) |
 | Parent documents | BRD v1.0 (business rules, risks), SRS v1.0 (requirements) |
 | Standards followed | ISTQB CTFL v4.0 (test levels, techniques, terminology), ISO/IEC 25010 (quality characteristics) |
@@ -33,7 +33,7 @@ Vikunja's source is not ours, so there are **no white-box unit tests**; the equi
 | L0 Smoke | Jest + axios | Four core flows; one failure stops the pipeline | State transition | Fresh instance |
 | L1 Contract | Jest + Zod (TypeScript) | API responses and error shapes against the OpenAPI specifications of v1 and v2 | Equivalence partitioning, boundary values | Real Vikunja container, no mocks |
 | L2 Integration | Jest + axios | Business rules over several calls: permissions, inheritance, relations, Kanban, trash, import, authentication | Decision tables, state transition, equivalence partitioning, boundary values, pairwise on kind and level | Dedicated users per suite, data created and removed per test |
-| L3 System (functional) | Playwright with Page Object Model | Web flows: task lifecycle, Drag & Drop, sharing | Scenario-based | Pre-authenticated storage state per user |
+| L3 System (functional) | Playwright with Page Object Model, on Chromium, Firefox and WebKit | Web flows: task lifecycle, Drag & Drop, sharing | Scenario-based | Pre-authenticated storage state per user |
 | L3 System (non-functional) | k6 | Listing and creation under load, concurrency | Load, spike, soak (profiles) | Dedicated instance data; reduced profiles on CI |
 
 Language: TypeScript for all suites. Black-box tests assert the HTTP status together with the Vikunja error code. Tests for clauses marked "should" in the SRS (SRS-F-012.5, SRS-F-017.5, SRS-F-018.7) assert the expected behaviour and are tagged with their defect identifier (see section 8).
@@ -52,8 +52,8 @@ Language: TypeScript for all suites. Black-box tests assert the HTTP status toge
 | Environment | Content | Used by |
 |---|---|---|
 | Local | Docker Compose stack: Vikunja v2.8.0 + PostgreSQL 18, SquashTM 16.0.0, MantisBT 2.28.4, report server | Development of the framework, exploration |
-| CI (per run) | Ephemeral Vikunja started in the GitHub Actions runner from the same compose file | Pull request and push gates |
-| Nightly / QA host | Persistent Vikunja instance reseeded before each run, plus the management tools (SquashTM, MantisBT, Allure) | Nightly E2E and performance, dashboards |
+| CI (per run) | Ephemeral Vikunja started in the GitHub Actions runner from the same compose file, with secrets generated for the run | Pull request, push and nightly runs |
+| QA host (deferred) | Persistent Vikunja instance and the management tools (SquashTM, MantisBT, Allure) | Live dashboards, when a server is available |
 
 Pinned versions: Vikunja 2.8.0, PostgreSQL 18, Node 26, Playwright, k6. SquashTM 16.0.0 is published for linux/amd64 only; hosting on ARM requires emulation or an alternative (decision in the deployment phase). Environment constraints (BRD section 8) apply to every environment.
 
@@ -66,9 +66,9 @@ Accounts: two permanent users (A, B) for shared scenarios, disposable users crea
 | L1 Contract | Smoke passed | 0 failures on contract and error-shape cases |
 | L2 Integration | Smoke and contract passed | 0 failures on P1 cases (isolation, permissions, inheritance, trash, lock); P2 failures triaged and ticketed |
 | L3 Functional | Integration passed | No P1 failure; pass rate at least 90 percent with retried tests reported |
-| L3 Performance | Baselines recorded | Thresholds from the recorded baseline (regression limits), error rate below 1 percent |
+| L3 Performance | Baselines recorded per environment | Error rate below 1 percent and integrity checks exact. Latency against the baseline fails a local run and only warns on a shared CI runner |
 
-**Quality gates (continuous integration):** G0 on pull request: smoke and contract; G1 on push to the main branch: integration; nightly: E2E and load profiles; weekly: soak (optional). A failing P1 test stops the pipeline; the quality-gate widget in the Allure report summarises the same rules.
+**Quality gates (continuous integration):** G0 on pull request: smoke and contract; G1 on push to the main branch: smoke, contract and integration; nightly: every level, ending with the serial stage; soak: on demand. A smoke failure stops the run; any other failure marks it failed. The quality-gate widget in the Allure report shows whether a run had a failed test. The pipeline is described in `docs/pipeline/pipeline-design.md`, including the flaky test policy. While the repository is private, the rule "no merge on a failed check" is applied by hand.
 
 **Release of the framework baseline** requires every clause of the high-priority SRS groups (F-001 to F-004, F-014, F-018, F-019, F-020) to be traced to at least one passing test case, except clauses verified by source reading only (verification code S, for example SRS-F-014.6 and SRS-F-005.2).
 
@@ -115,15 +115,15 @@ Distribution: 4 smoke, 4 contract, 17 integration, 3 end to end, 2 performance (
 |---|---|
 | Severity | P1 blocking (data exposure, data loss, service unusable); P2 major (main function broken, no workaround); P3 minor (secondary function, workaround exists); P4 cosmetic or documentation |
 | Lifecycle | NEW, IN ANALYSIS, IN DEVELOPMENT, RESOLVED, TO RETEST, CLOSED |
-| Tracker | MantisBT project "Vikunja QA" (categories Functional, Performance); failures of `[P1]` and `[P2]` tests open a ticket automatically through the reporter; lower severities are logged manually; GitHub issues mirror public defects |
+| Tracker | MantisBT project "Vikunja QA" (categories Functional, Performance); failures of `[P1]` and `[P2]` tests open a ticket automatically through the reporter; lower severities are logged manually |
 | Known discrepancies | Recorded in the defect register (`docs/defects/DEFECT-REGISTER.md`). A test for a "should" clause asserts the expected behaviour, carries its `@D-nn` tag and is **reported separately** so that a known issue does not block a gate; when the defect is fixed the tag is removed |
-| Upstream defects | D-06 and D-07 (and D-04, D-05, D-08 once verified) are candidates for upstream reports to the Vikunja project |
+| Upstream defects | D-06 and D-07 (and D-04, D-05, D-08 once verified) are candidates for upstream reports to the Vikunja project; a report is an optional step linked from the Mantis ticket, which stays the system of record |
 | Evidence | Each ticket carries the request, the response, the SRS clause, the finding identifier and the Allure link |
 
 ## 9. Reporting and traceability
 - **Chain:** business rule (BR) to requirement clause (SRS) to test case (TC) to result to defect (D).
-- **Test management:** SquashTM holds the requirements (imported from the SRS), the test cases and campaigns with four iterations aligned with the gates (smoke and contract, integration, nightly, on demand); a reporter pushes success or failure per test case identifier.
-- **Reports:** Allure per run, with history, severity, feature and story labels, a quality-gate widget and a landing page listing runs; published to GitHub Pages in CI and to the report server locally.
+- **Test management:** SquashTM holds the requirements (imported from the SRS), the test cases and a campaign with one iteration per pushed run, named after its gate; a reporter run from the local stack pushes success or failure per test case identifier.
+- **Reports:** Allure per run, with severity, feature and story labels, a quality-gate widget and a landing page; history is kept between nightly runs. In CI the report is attached to the run; it is published to GitHub Pages once the repository is public. Locally the report server serves it.
 - **Matrix:** a traceability matrix is generated from the test metadata (requirement to test case to latest result to defect) and published with each run.
 - **Coverage:** requirement coverage (clauses with at least one passing test) is the primary metric; line coverage is not applicable (black-box target).
 
@@ -147,9 +147,9 @@ Role: one QA engineer owns the framework, the documents and the reports.
 |---|---|---|
 | 1 Local | Compose stack, first-time tool setup, exploration, requirement documents | Done |
 | 2 Framework | Helpers, reporters, baseline test set built level by level | Test suites and Allure reports |
-| 3 CI | Gates G0 and G1, nightly run, Allure on GitHub Pages | Public reports |
+| 3 CI | Gates G0 and G1, nightly run | Report attached to every run |
 | 4 Deployment | Management tools on a hosted VM, live dashboards | Public tools |
-| 5 Portfolio | Documentation, architecture diagrams, case study, demo | Deliverable |
+| 5 Portfolio | Documentation, architecture diagrams, case study, demo, public repository and reports on GitHub Pages | Deliverable |
 
 ## 12. Maintenance and approval
 - Documents are versioned; a change of Vikunja version, scope or severity policy requires a new revision of the BRD, SRS and this plan.
