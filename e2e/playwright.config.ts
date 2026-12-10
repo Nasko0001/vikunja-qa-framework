@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 /**
  * Level 3 end-to-end suite (docs/test-design/e2e-suite.md): Chromium, Firefox and WebKit, one worker, pre-authenticated storage state
- * per user (token injection, no extra sign-in), trace on first retry, screenshot and video kept on failure.
+ * per user (token injection, no extra sign-in), trace, screenshot and video kept for every failed attempt.
  */
 export default defineConfig({
   testDir: './tests',
@@ -15,7 +15,7 @@ export default defineConfig({
   reporter: [['list'], ['allure-playwright', { resultsDir: '../allure-results' }]],
   use: {
     baseURL: process.env.VIKUNJA_BASE_URL || 'http://localhost:3456',
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
     viewport: { width: 1400, height: 900 },

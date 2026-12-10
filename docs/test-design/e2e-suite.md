@@ -14,7 +14,7 @@ End-to-end tests check what only a browser can show: the web application, its co
 | Locator strategy | Role and accessible-name locators first, `data-*` attributes if the application has them, visible text last. No CSS chains or XPath. Because the interface has not been explored with a browser yet, **the locators are discovered in the first implementation step** and recorded in the Page Objects; the cases below describe user actions, not selectors. |
 | Data | Created by the test through the API service objects (`[TEST] e2e ...`), removed in teardown. The user interface is never used to create fixtures. |
 | Waiting | Playwright auto-waiting and web-first assertions (`expect(locator).toBeVisible()`); no fixed sleeps. |
-| Evidence | Trace on first retry, screenshot and video on failure, attached to the Allure result. |
+| Evidence | Trace, screenshot and video of every failed attempt, attached to the Allure result. |
 | Drag and drop | The Kanban board uses a drag library: a drag is performed with explicit mouse steps (`mouse.move`, `down`, intermediate `move` calls, `up`) because a single `dragTo` may not trigger it. The helper is part of `KanbanBoard` and is verified by its own check (a drag between two empty-limit columns) before TC-E2E-KAN-01 runs. |
 | Environment | Local compose stack or the nightly host; base URL from configuration; version check as in `globalSetup`. |
 

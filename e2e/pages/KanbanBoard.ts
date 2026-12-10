@@ -7,6 +7,8 @@ export class KanbanBoard {
   async open(projectId: number, viewId: number): Promise<void> {
     await this.page.goto(`/projects/${projectId}/${viewId}`);
     await expect(this.columnHeading('To-Do')).toBeVisible();
+    // The cards are drawn before the page has finished loading; a drag started then can be ignored (seen on WebKit).
+    await this.page.waitForLoadState('networkidle');
   }
   columnHeading(name: string): Locator { return this.page.getByRole('heading', { name, level: 2, exact: true }); }
   column(name: string): Locator { return this.page.getByRole('main').getByRole('listitem').filter({ has: this.columnHeading(name) }).first(); }
