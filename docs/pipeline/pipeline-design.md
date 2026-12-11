@@ -6,7 +6,7 @@ Version 1.0, draft for review. How the test levels of the QAP run automatically 
 - Every change is checked without a person starting anything.
 - A run is reproducible from the repository alone: no stored secret, no server to maintain.
 - A red run means something to look at; it is never ignored as "the pipeline is often red".
-- The whole fits in the free allowance of a private repository.
+- The whole runs at no cost.
 
 ## 2. Workflows
 | Workflow | Starts on | Content | Gate (QAP section 6) | Time limit |
@@ -41,7 +41,7 @@ Each workflow runs a single job on `ubuntu-latest`: one instance, one IP address
 | Performance: error rate or integrity check | The run fails |
 | Performance: latency above 1.5 times the baseline | Warning only (shared runners are noisy) |
 
-A private repository on the free plan cannot enforce a required check, so nothing technically prevents a merge on a red run. The rule is applied by hand: no merge while the pull request check is red. Enforcement is switched on when the repository becomes public.
+The rule is applied by hand: no merge while the pull request check is red. GitHub does not enforce it, because no branch protection is set on `main`.
 
 ## 5. Flaky tests
 - API tests are never retried: a failure is a failure.
@@ -62,7 +62,7 @@ A private repository on the free plan cannot enforce a required check, so nothin
 - Before the pipeline relies on them, the three projects must pass locally.
 
 ## 7. Reports
-- Artifact per run: Allure report and traceability matrix, kept 7 days (the free storage is 500 MB; one report is about 18 MB before compression).
+- Artifact per run: Allure report and traceability matrix, kept 7 days. The nightly also keeps its raw results for 30 days.
 - The Allure history file is carried between nightly runs through the cache, so trends are visible.
 - The nightly publishes the report to GitHub Pages, also when a test failed, and the README links to it and shows the status badges.
 - A change to the code of the report pages republishes them from the results of the last nightly, without running tests (`republish.yml`, also startable by hand).
@@ -76,17 +76,8 @@ The local baselines do not apply to a runner. The first 7 nightly runs apply onl
 - Workflow token limited to read access; only the job that publishes the report may write to GitHub Pages.
 - Third-party actions pinned to a commit.
 
-## 10. Cost estimate
-Estimates, to be replaced by measured values after the first week. A private repository on the free plan includes 2,000 minutes per month.
-
-| Workflow | Minutes per run | Runs per month | Minutes per month |
-|---|---|---|---|
-| pull-request | 4 | 30 | 120 |
-| main | 6 | 60 | 360 |
-| nightly | 22 | 30 | 660 |
-| **Total** | | | **about 1,140** |
-
-If the usage passes 1,500 minutes, the nightly drops to three runs a week.
+## 10. Cost
+The repository is public, so GitHub Actions on standard runners and GitHub Pages are free.
 
 ## 11. Order of work
 | Step | Content | Done when |
@@ -99,5 +90,5 @@ If the usage passes 1,500 minutes, the nightly drops to three runs a week.
 ## 12. Changes to other documents once approved
 - QAP section 5: the nightly uses an instance created in the run, not a persistent host.
 - QAP section 6: latency regression on a runner warns and does not fail.
-- QAP section 9 and 11: publication to GitHub Pages happens when the repository is public.
+- QAP section 9 and 11: the report is published to GitHub Pages.
 - End-to-end test design section 2: three browsers instead of Chromium only.

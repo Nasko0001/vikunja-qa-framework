@@ -68,7 +68,7 @@ Accounts: two permanent users (A, B) for shared scenarios, disposable users crea
 | L3 Functional | Integration passed | No P1 failure; pass rate at least 90 percent with retried tests reported |
 | L3 Performance | Baselines recorded per environment | Error rate below 1 percent and integrity checks exact. Latency against the baseline fails a local run and only warns on a shared CI runner |
 
-**Quality gates (continuous integration):** G0 on pull request: smoke and contract; G1 on push to the main branch: smoke, contract and integration; nightly: every level, ending with the serial stage; soak: on demand. A smoke failure stops the run; any other failure marks it failed. The quality-gate widget in the Allure report shows whether a run had a failed test. The pipeline is described in `docs/pipeline/pipeline-design.md`, including the flaky test policy. While the repository is private, the rule "no merge on a failed check" is applied by hand.
+**Quality gates (continuous integration):** G0 on pull request: smoke and contract; G1 on push to the main branch: smoke, contract and integration; nightly: every level, ending with the serial stage; soak: on demand. A smoke failure stops the run; any other failure marks it failed. The quality-gate widget in the Allure report shows whether a run had a failed test. The pipeline is described in `docs/pipeline/pipeline-design.md`, including the flaky test policy. The rule "no merge on a failed check" is applied by hand.
 
 **Release of the framework baseline** requires every clause of the high-priority SRS groups (F-001 to F-004, F-014, F-018, F-019, F-020) to be traced to at least one passing test case, except clauses verified by source reading only (verification code S, for example SRS-F-014.6 and SRS-F-005.2).
 
