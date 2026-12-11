@@ -9,6 +9,7 @@ on:
     paths:
       - 'tools/reporters/report_pages.py'
       - 'tools/reporters/trace_report.py'
+      - 'docs/defects/DEFECT-REGISTER.md'
 
 permissions:
   contents: read

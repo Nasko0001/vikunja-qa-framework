@@ -25,6 +25,19 @@ def defect_register():
     return out
 
 
+def defect_entries():
+    """Every entry of the register with its summary line and the fields of its detail table."""
+    summary = defect_register()
+    with open(os.path.join(ROOT, "docs", "defects", "DEFECT-REGISTER.md"), encoding="utf-8") as fh:
+        text = fh.read()
+    out = []
+    for m in re.finditer(r"^### (D-\d\d) .*?\n(.*?)(?=^##|\Z)", text, re.M | re.S):
+        if m.group(1) in summary:
+            fields = {k.strip(): v.strip() for k, v in re.findall(r"^\| ([^|\n]+?) \| (.*) \|$", m.group(2), re.M)}
+            out.append({"id": m.group(1), **summary[m.group(1)], "fields": fields})
+    return sorted(out, key=lambda d: d["id"])
+
+
 def build_model(results):
     """Everything the two pages show: requirement rows with their state, test cases with their latest result."""
     groups, clauses, nfs, rules = L.parse()
@@ -69,6 +82,7 @@ def build_model(results):
 
     return {"rows": rows,
             "rule_count": len(rules),
+            "defects": defect_entries(),
             "groups": [{"id": g, "title": v["title"]} for g, v in groups.items()] + [{"id": "NF", "title": "Non-functional requirements"}],
             "cases": [case(tc) for tc in sorted(cases)],
             "totals": {s: sum(r["state"] == s for r in rows) for s in P.STATES},
@@ -79,7 +93,7 @@ def build_model(results):
 def main():
     model = build_model(load_results())
     os.makedirs(REPORTS, exist_ok=True)
-    for name, content in (("index.html", P.home(model)), ("traceability.html", P.matrix(model))):
+    for name, content in (("index.html", P.home(model)), ("traceability.html", P.matrix(model)), ("defects.html", P.defects(model))):
         with open(os.path.join(REPORTS, name), "w", encoding="utf-8") as fh:
             fh.write(content)
     t = model["totals"]

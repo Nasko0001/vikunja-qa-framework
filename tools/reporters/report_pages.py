@@ -1,4 +1,4 @@
-"""HTML of the two report pages built by trace_report.py: the home page and the traceability matrix.
+"""HTML of the report pages built by trace_report.py: the home page, the traceability matrix and the defects.
 
 The home page opens on the quality gate verdict, then the traceability chain and the Allure summary, then the exit
 criteria of the test strategy and a coverage map with one square per requirement. Both pages are static files with no dependency except the web fonts.
@@ -187,7 +187,7 @@ def page(title, current, css, body, script=""):
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>{CSS}{css}</style></head><body>
 <header class="top"><div class="wrap"><a class="brand" href="index.html">Vikunja QA framework</a>
-<nav>{link("index.html", "Overview")}{link("traceability.html", "Traceability")}{link("allure/index.html", "Allure report")}<a href="{REPO}">GitHub</a></nav></div></header>
+<nav>{link("index.html", "Overview")}{link("traceability.html", "Traceability")}{link("allure/index.html", "Allure report")}{link("defects.html", "Defects")}<a href="{REPO}">GitHub</a></nav></div></header>
 {body}
 <footer><div class="wrap">Tests of Vikunja 2.8.0, an open-source task manager developed by its own authors. <a href="{REPO}">Source, documents and pipeline on GitHub</a></div></footer>
 {f"<script>{script}</script>" if script else ""}
@@ -285,6 +285,8 @@ def home(model):
 <p>Recorded on a developer machine. A later run is compared with these figures to catch a slowdown; they are not capacity limits.</p>
 <div class="scroll"><table><thead><tr><th>Scenario</th><th>Requests</th><th>Requests per second</th><th>Errors</th></tr></thead><tbody>{perf}</tbody></table></div></section>""" if perf else ""
 
+    kinds = [d["type"] for d in model["defects"]]
+    found = ", ".join(f"{kinds.count(k)} {text}" for k, text in (("Defect", "confirmed defect"), ("Candidate", "candidate"), ("To verify", "to verify"), ("Documentation gap", "documentation gaps")))
     body = f"""<main class="wrap">
 <div class="verdict"><span class="stamp {gate}">{ICONS[gate]}</span><div><h1>{title}</h1>
 <p>{met} of {len(criteria)} exit criteria met on Vikunja 2.8.0, tested {e(model["updated"])}.</p></div></div>
@@ -302,6 +304,7 @@ def home(model):
 </div>
 <section class="block"><h2>Exit criteria</h2><p>The conditions set in the test strategy before testing started, checked against the latest run.</p>
 <div class="scroll"><table><thead><tr><th>Level</th><th>Criterion</th><th>Measured</th><th>Status</th></tr></thead><tbody>{table}</tbody></table></div></section>
+<section class="block"><h2>Defects</h2><p>{found}. <a href="defects.html">Read the bug reports</a></p></section>
 <section class="block"><h2>Requirement coverage</h2><p>One square per requirement. Select a square to open it in the matrix.</p>
 <div class="map"><div class="legend">{legend}</div><div class="groups">{"".join(blocks)}</div></div></section>
 {perf_block}
@@ -322,7 +325,7 @@ def matrix(model):
             chips = "".join(f'<span class="chip {c["status"] if c["status"] in ("passed", "failed") else "failed" if c["status"] == "broken" else ""}">{e(c["id"])}</span>' for c in r["cases"]) or '<span class="chip">no test yet</span>'
             tests = "<br>".join(f'{e(c["id"])}: {e(c["title"])} ({e(c["status"] or "not run")}{", known issue " + e(c["known"]) if c["known"] else ""})' for c in r["cases"]) or "None yet"
             rules = "<br>".join(f"{e(b['ref'])}: {e(b['title'])}" for b in r["rules"]) or "Client contract"
-            defects = "<br>".join(f"{e(d['id'])} ({e(d['status'].lower())}): {e(d['title'])}" for d in r["defects"])
+            defects = "<br>".join(f"<a href='defects.html#{e(d['id'])}'>{e(d['id'])}</a> ({e(d['status'].lower())}): {e(d['title'])}" for d in r["defects"])
             defect_row = f"<dt>Known defects</dt><dd>{defects}</dd>" if defects else ""
             brs = ", ".join(b["ref"] for b in r["rules"]) or "Contract"
             word = {"passed": "Pass", "failed": "Fail", "untested": "Not run", "none": "No test"}[r["state"]]
@@ -335,3 +338,103 @@ def matrix(model):
 <div class="tools"><div class="wrap"><div class="filters" role="group" aria-label="Filter by result">{buttons}</div><input type="search" id="q" placeholder="Search a requirement, rule or test" aria-label="Search requirements"></div></div>
 <div class="wrap">{"".join(sections)}<p class="empty">No requirement matches. Clear the search or choose another filter.</p></div></main>"""
     return page("Traceability matrix: Vikunja QA framework", "traceability.html", MATRIX_CSS, body, MATRIX_JS)
+
+
+# order and plain meaning of the register's types
+KINDS = [("Defect", "Confirmed defect", "The product behaves wrongly. Reproduced and explained."),
+         ("Candidate", "Candidate", "Looks like a defect and was reproduced. Waiting for review."),
+         ("To verify", "To verify", "Suspected. The evidence is not complete yet."),
+         ("Documentation gap", "Documentation gap", "The product and its documentation disagree."),
+         ("Withdrawn", "Withdrawn", "Investigated and found to be intended behaviour.")]
+
+DEFECT_CSS = """
+.intro{padding-top:40px;padding-bottom:22px}
+.intro h1{font-size:clamp(30px,4.4vw,44px);letter-spacing:-.015em}
+.intro p{color:var(--muted);max-width:68ch;margin:12px 0 0}
+.tally{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:0;padding:0;list-style:none}
+.tally li{background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--tone);border-radius:10px;padding:12px 16px}
+.tally b{display:block;font:700 30px "Bricolage Grotesque",system-ui,sans-serif}
+.tally span{font-size:14px;color:var(--muted)}
+.k-Defect{--tone:var(--fail)}
+.k-Candidate{--tone:#d9822b}
+.k-To-verify{--tone:#c9a100}
+.k-Documentation-gap{--tone:var(--link)}
+.k-Withdrawn{--tone:var(--gap)}
+.kind{margin-top:38px}
+.kind h2{font-size:22px}
+.kind>p{margin:4px 0 12px;color:var(--muted)}
+.bug{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--tone);border-radius:10px;margin-bottom:10px;scroll-margin-top:16px}
+.bug summary{display:grid;grid-template-columns:52px minmax(0,1fr) auto auto 12px;gap:6px 14px;align-items:center;padding:14px 18px;cursor:pointer;list-style:none}
+.bug summary::-webkit-details-marker{display:none}
+.bug summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}
+.bug[open] summary::after{transform:rotate(225deg)}
+.bug .id{font-weight:600;font-size:14px}
+.bug .title{font-weight:500}
+.tag{font-size:13px;font-weight:600;padding:1px 10px;border-radius:6px;background:var(--gap-soft);color:var(--muted);white-space:nowrap}
+.report{border-top:1px solid var(--line);padding:18px 20px 20px 84px;font-size:15px}
+.report h3{font:600 15px "IBM Plex Sans",system-ui,sans-serif;margin:18px 0 6px}
+.report p{margin:0;max-width:76ch}
+.report ol{margin:0;padding-left:20px;max-width:76ch}
+.report li{margin-bottom:4px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.compare div{border-radius:8px;padding:12px 14px;background:var(--pass-soft)}
+.compare div+div{background:var(--fail-soft)}
+.compare b{display:block;margin-bottom:4px}
+.report dl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 16px;margin:20px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.report dt{color:var(--muted)}
+.report dd{margin:0}
+code{font-size:.9em;background:var(--gap-soft);border-radius:4px;padding:1px 5px;overflow-wrap:anywhere}
+@media (max-width:760px){.tally{grid-template-columns:repeat(2,minmax(0,1fr))}.bug summary{grid-template-columns:minmax(0,1fr) auto 12px}.bug .title{grid-column:1/-1;grid-row:2}.bug .tag.sev{grid-column:2;grid-row:1}.bug .tag.state{display:none}.bug summary::after{grid-column:3;grid-row:1}.report{padding-left:18px}.compare,.report dl{grid-template-columns:1fr}}
+"""
+
+DEFECT_JS = """
+function openTarget(){const t=location.hash&&document.getElementById(location.hash.slice(1));if(t&&t.tagName==='DETAILS'){t.open=true;t.scrollIntoView();}}
+addEventListener('hashchange',openTarget);openTarget();
+"""
+
+
+def rich(text):
+    """Register text with its code spans, and each requirement identifier linked to its row of the matrix."""
+    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", e(text))
+    return re.sub(r"(SRS-(?:F-\d{3}\.\d+|NF-\d{3}))", r'<a href="traceability.html#\1">\1</a>', out)
+
+
+def steps(text):
+    """Split "1. do this. 2. then that." into its steps, in order."""
+    rest, parts, n = re.sub(r"^1\.\s*", "", text), [], 2
+    while f" {n}. " in rest:
+        head, rest = rest.split(f" {n}. ", 1)
+        parts.append(head)
+        n += 1
+    return "".join(f"<li>{rich(p)}</li>" for p in parts + [rest])
+
+
+def defects(model):
+    found = model["defects"]
+    tally = "".join(f'<li class="k-{k.replace(" ", "-")}"><b>{sum(d["type"] == k for d in found)}</b><span>{label}</span></li>' for k, label, _ in KINDS)
+    sections, first = [], True
+    for kind, label, meaning in KINDS:
+        mine = [d for d in found if d["type"] == kind]
+        if not mine:
+            continue
+        cards = []
+        for d in mine:
+            f = d["fields"]
+            parts = []
+            if f.get("Description") or f.get("Reason"):
+                parts.append(f'<p>{rich(f.get("Description") or f["Reason"])}</p>')
+            expected = next((v for k, v in f.items() if k.startswith("Expected")), "")
+            if expected and f.get("Actual"):
+                parts.append(f'<div class="compare"><div><b>Expected</b>{rich(expected)}</div><div><b>Actual</b>{rich(f["Actual"])}</div></div>')
+            if f.get("Reproduction"):
+                parts.append(f'<h3>Steps to reproduce</h3><ol>{steps(f["Reproduction"])}</ol>')
+            facts = "".join(f"<dt>{name}</dt><dd>{rich(f[key])}</dd>" for key, name in (("Requirement", "Requirement"), ("Area", "Area"), ("Impact", "Impact"), ("Cause", "Cause"), ("Found by", "Found by"), ("Next action", "Next step")) if f.get(key))
+            sev = f'<span class="tag sev">{e(d["sev"])}</span>' if d["sev"] != "n/a" else "<span></span>"
+            cards.append(f'<details class="bug k-{kind.replace(" ", "-")}" id="{d["id"]}"{" open" if first else ""}><summary><span class="id">{d["id"]}</span><span class="title">{rich(d["title"]).replace("<code>", "").replace("</code>", "")}</span>{sev}<span class="tag state">{e(d["status"])}</span></summary><div class="report">{"".join(parts)}<dl>{facts}</dl></div></details>')
+            first = False
+        sections.append(f'<section class="kind"><h2>{label}{"s" if len(mine) > 1 and kind in ("Defect", "Documentation gap", "Candidate") else ""}</h2><p>{meaning}</p>{"".join(cards)}</section>')
+    body = f"""<main class="wrap"><div class="intro"><h1>Defects</h1>
+<p>What testing found in Vikunja 2.8.0. Severity runs from P1 (blocking) to P4 (cosmetic or documentation). <a href="{REPO}/blob/main/docs/defects/DEFECT-REGISTER.md">Read the full register</a></p></div>
+<ul class="tally">{tally}</ul>
+{"".join(sections)}</main>"""
+    return page("Defects: Vikunja QA framework", "defects.html", DEFECT_CSS, body, DEFECT_JS)
