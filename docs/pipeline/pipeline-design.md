@@ -65,6 +65,7 @@ A private repository on the free plan cannot enforce a required check, so nothin
 - Artifact per run: Allure report and traceability matrix, kept 7 days (the free storage is 500 MB; one report is about 18 MB before compression).
 - The Allure history file is carried between nightly runs through the cache, so trends are visible.
 - The nightly publishes the report to GitHub Pages, also when a test failed, and the README links to it and shows the status badges.
+- A change to the code of the report pages republishes them from the results of the last nightly, without running tests (`republish.yml`, also startable by hand).
 - SquashTM and MantisBT are not reachable from the runner: results are pushed to them from the local stack, from a downloaded run.
 
 ## 8. Performance baseline for the runner

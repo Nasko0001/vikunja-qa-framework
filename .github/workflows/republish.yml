@@ -1,0 +1,76 @@
+name: Republish report pages
+
+# Rebuilds the home page and the traceability matrix from the results of the last nightly run and publishes them,
+# without running any test. Starts when the pages' code changes on main, or by hand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/reporters/report_pages.py'
+      - 'tools/reporters/trace_report.py'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.last.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Find the last nightly run that saved its results
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow nightly.yml --branch main --status completed --limit 10 --json databaseId --jq '.[].databaseId'); do
+            names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '.artifacts[] | select(.expired | not) | .name')
+            if grep -qx allure-results <<< "$names" && grep -qx test-report <<< "$names"; then
+              echo "run=$id" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::notice::No nightly run has saved its results yet. The next nightly publishes the pages."
+
+      - name: Rebuild the pages on top of that run's report
+        if: steps.last.outputs.run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ steps.last.outputs.run }}
+        run: |
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name test-report --dir reports
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name allure-results --dir allure-results
+          python3 tools/reporters/trace_report.py
+
+      - name: Package the pages
+        if: steps.last.outputs.run
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: reports/
+
+  publish:
+    needs: build
+    if: needs.build.outputs.run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

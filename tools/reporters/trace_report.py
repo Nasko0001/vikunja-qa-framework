@@ -58,6 +58,9 @@ def build_model(results):
                      "rules": [{"ref": b, "title": rule_title.get(b, "")} for b in brs],
                      "defects": [{"id": d, "status": defects.get(d, {}).get("status", ""), "title": defects.get(d, {}).get("title", "")} for d in cited]})
 
+    stamps = [r["stop"] for r in results.values() if r.get("stop")]
+    when = datetime.datetime.fromtimestamp(max(stamps) / 1000, datetime.timezone.utc) if stamps else datetime.datetime.now(datetime.timezone.utc)
+
     perf = []
     folder = os.path.join(ROOT, "perf", "baselines")
     for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
@@ -69,7 +72,7 @@ def build_model(results):
             "cases": [case(tc) for tc in sorted(cases)],
             "totals": {s: sum(r["state"] == s for r in rows) for s in P.STATES},
             "perf": [p for p in perf if p["environment"] == "local"],
-            "updated": datetime.datetime.now().strftime("%d %B %Y at %H:%M").lstrip("0")}
+            "updated": when.strftime("%d %B %Y at %H:%M UTC").lstrip("0")}
 
 
 def main():
