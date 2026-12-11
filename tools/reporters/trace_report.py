@@ -34,7 +34,7 @@ def build_model(results):
 
     def case(tc):
         r = results.get(tc)
-        return {"id": tc, "title": cases[tc]["title"], "status": r["status"] if r else "", "known": r["known"] if r else None}
+        return {"id": tc, "title": cases[tc]["title"], "prio": cases[tc].get("prio", ""), "status": r["status"] if r else "", "known": r["known"] if r else None}
 
     brs_of_group = {g: re.findall(r"BR-\d\d", v["brs"]) for g, v in groups.items()}
     nf_rules = {"SRS-NF-001": ["BR-01"], "SRS-NF-005": ["BR-01"], "SRS-NF-006": ["BR-16"], "SRS-NF-004": ["BR-19"], "SRS-NF-003": ["BR-20"], "SRS-NF-002": ["BR-21"]}
@@ -54,7 +54,7 @@ def build_model(results):
             state = "untested"
         brs = brs_of_group.get(group) or nf_rules.get(ref, [])
         cited = sorted(set(re.findall(r"D-\d\d", item["description"])))
-        rows.append({"ref": ref, "group": group, "title": item["title"], "description": item["description"], "state": state, "cases": linked,
+        rows.append({"ref": ref, "ver": item.get("ver", ""), "group": group, "title": item["title"], "description": item["description"], "state": state, "cases": linked,
                      "rules": [{"ref": b, "title": rule_title.get(b, "")} for b in brs],
                      "defects": [{"id": d, "status": defects.get(d, {}).get("status", ""), "title": defects.get(d, {}).get("title", "")} for d in cited]})
 
@@ -68,6 +68,7 @@ def build_model(results):
             perf.append(json.load(fh))
 
     return {"rows": rows,
+            "rule_count": len(rules),
             "groups": [{"id": g, "title": v["title"]} for g, v in groups.items()] + [{"id": "NF", "title": "Non-functional requirements"}],
             "cases": [case(tc) for tc in sorted(cases)],
             "totals": {s: sum(r["state"] == s for r in rows) for s in P.STATES},

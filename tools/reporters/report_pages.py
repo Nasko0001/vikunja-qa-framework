@@ -1,7 +1,7 @@
 """HTML of the two report pages built by trace_report.py: the home page and the traceability matrix.
 
-The home page is built around the coverage map: one square per requirement, grouped as in the SRS, coloured by the
-latest result and linking to its row in the matrix. Both pages are static files with no dependency except the web fonts.
+The home page opens on the quality gate verdict, then the traceability chain and the Allure summary, then the exit
+criteria of the test strategy and a coverage map with one square per requirement. Both pages are static files with no dependency except the web fonts.
 """
 import html
 import re
@@ -54,13 +54,54 @@ footer .wrap{padding-top:20px;padding-bottom:32px}
 """
 
 HOME_CSS = """
-.hero{padding-top:56px;padding-bottom:36px}
-.hero h1{font-size:clamp(34px,5.6vw,60px);font-weight:700;letter-spacing:-.02em;max-width:17ch}
-.hero p{font-size:19px;color:var(--muted);max-width:60ch;margin:18px 0 0}
-.map{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:26px 28px}
-.map-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px 24px;flex-wrap:wrap;margin-bottom:18px}
-.map h2{font-size:22px}
-.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.verdict{display:flex;gap:18px 28px;align-items:center;flex-wrap:wrap;padding-top:40px;padding-bottom:28px}
+.stamp{display:flex;align-items:center;justify-content:center;width:76px;height:76px;border-radius:50%;flex:none;background:var(--gap-soft);color:var(--muted)}
+.stamp.passed{background:var(--pass);color:var(--surface)}
+.stamp.failed{background:var(--fail);color:var(--surface)}
+.stamp svg{width:42px;height:42px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.verdict h1{font-size:clamp(32px,4.8vw,50px);letter-spacing:-.02em}
+.verdict p{margin:6px 0 0;color:var(--muted);max-width:70ch}
+.panels{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:20px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:26px 28px;display:flex;flex-direction:column}
+.panel h2{font-size:25px}
+.panel>p{margin:6px 0 20px;color:var(--muted)}
+.cta{margin-top:auto;align-self:stretch;text-align:center;background:var(--link);color:var(--surface);font-weight:600;text-decoration:none;border-radius:10px;padding:13px 18px}
+.cta:hover{filter:brightness(1.1)}
+.chain{list-style:none;margin:0 0 20px;padding:0}
+.chain li{position:relative;display:grid;grid-template-columns:62px minmax(0,1fr);gap:14px;align-items:center;padding:9px 0}
+.chain li+li::before{content:"";position:absolute;left:30px;top:-9px;height:18px;border-left:2px solid var(--link)}
+.chain .count{font:700 22px "Bricolage Grotesque",system-ui,sans-serif;text-align:center;border:2px solid var(--link);border-radius:10px;padding:5px 0}
+.chain b{display:block;font-weight:600}
+.chain span.eg{display:block;font-size:14px;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.meter{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--gap-soft);margin-bottom:8px}
+.meter i{display:block}
+.meter .passed{background:var(--pass)}
+.meter .failed{background:var(--fail)}
+.coverage{font-size:14px;color:var(--muted);margin:0 0 20px}
+.run{display:flex;gap:24px;align-items:center;margin-bottom:20px;flex-wrap:wrap}
+.donut{width:132px;height:132px;border-radius:50%;display:grid;place-items:center;flex:none}
+.donut div{width:98px;height:98px;border-radius:50%;background:var(--surface);display:grid;place-content:center;text-align:center;line-height:1.2}
+.donut b{font:700 28px "Bricolage Grotesque",system-ui,sans-serif}
+.donut span{font-size:13px;color:var(--muted)}
+.counts{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.counts li{display:flex;gap:10px;align-items:center}
+.counts .sq{width:13px;height:13px}
+.levels{list-style:none;margin:0 0 22px;padding:0}
+.levels li{display:grid;grid-template-columns:104px minmax(0,1fr) 46px;gap:12px;align-items:center;padding:7px 0;font-size:15px}
+.levels .meter{margin:0}
+.levels .num{text-align:right;color:var(--muted)}
+section.block{margin-top:56px}
+section.block>h2{font-size:27px;margin-bottom:6px}
+section.block>p{color:var(--muted);margin:0 0 18px;max-width:70ch}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px;background:var(--surface);border:1px solid var(--line)}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--muted);font-size:14px;background:var(--gap-soft)}
+.pill{display:inline-block;font-weight:600;font-size:14px;padding:2px 12px;border-radius:999px;white-space:nowrap;background:var(--gap-soft);color:var(--muted)}
+.pill.passed{background:var(--pass-soft);color:var(--pass)}
+.pill.failed{background:var(--fail-soft);color:var(--fail)}
+.map{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 28px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-bottom:14px}
 .legend span{display:flex;gap:7px;align-items:center}
 .legend .sq{width:13px;height:13px}
 .groups{columns:2;column-gap:44px}
@@ -71,26 +112,7 @@ HOME_CSS = """
 .cells a{display:block;border-radius:4px;transition:transform .12s}
 .cells a:hover{transform:scale(1.3)}
 .cells .sq{display:block}
-section.block{margin-top:60px}
-section.block>h2{font-size:27px;margin-bottom:6px}
-section.block>p{color:var(--muted);margin:0 0 18px;max-width:66ch}
-.levels{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
-.levels li{display:grid;grid-template-columns:170px minmax(0,1fr) auto;gap:4px 20px;align-items:center;padding:15px 0;border-bottom:1px solid var(--line)}
-.levels b{font:600 18px "Bricolage Grotesque",system-ui,sans-serif}
-.levels span{color:var(--muted)}
-.result{font-weight:600;padding:3px 12px;border-radius:999px;white-space:nowrap;background:var(--gap-soft);color:var(--muted)}
-span.result.passed{background:var(--pass-soft);color:var(--pass)}
-span.result.failed{background:var(--fail-soft);color:var(--fail)}
-.doors{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:60px}
-.door{display:block;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:24px 26px;transition:border-color .15s}
-.door:hover{border-color:var(--link)}
-.door h2{font-size:23px;color:var(--link);margin-bottom:8px}
-.door p{margin:0;color:var(--muted)}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;min-width:520px}
-th,td{text-align:left;padding:11px 16px 11px 0;border-bottom:1px solid var(--line)}
-th{font-weight:500;color:var(--muted);font-size:14px;border-bottom:2px solid var(--ink)}
-@media (max-width:760px){.groups{columns:1}.doors{grid-template-columns:1fr}.levels li{grid-template-columns:minmax(0,1fr) auto}.levels span.what{grid-column:1/-1;grid-row:2}.map{padding:20px 16px}}
+@media (max-width:860px){.panels{grid-template-columns:minmax(0,1fr)}.groups{columns:1}.panel,.map{padding:20px 16px}}
 """
 
 MATRIX_CSS = """
@@ -111,25 +133,30 @@ input[type=search]{margin-left:auto;font:15px "IBM Plex Sans",system-ui,sans-ser
 .grp-head .n{margin-left:auto}
 .rows{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 details{border-top:1px solid var(--line);scroll-margin-top:130px}
-details:first-child{border-top:0}
-summary{display:grid;grid-template-columns:18px 112px minmax(0,1fr) minmax(0,auto) 12px;gap:6px 16px;align-items:center;padding:12px 18px;cursor:pointer;list-style:none}
+summary,.cols{display:grid;grid-template-columns:104px 106px minmax(0,1fr) 250px 70px 12px;gap:6px 14px;align-items:center;padding:11px 18px}
+summary{cursor:pointer;list-style:none}
+.cols{background:var(--gap-soft);color:var(--muted);font-size:13.5px;font-weight:500;padding-top:8px;padding-bottom:8px}
+.br{font-size:13.5px;color:var(--muted)}
+.verd{justify-self:start;font-size:13px;font-weight:600;padding:1px 10px;border-radius:6px;background:var(--gap-soft);color:var(--muted);white-space:nowrap}
+.verd.passed{background:var(--pass);color:var(--surface)}
+.verd.failed{background:var(--fail);color:var(--surface)}
 summary::-webkit-details-marker{display:none}
 summary::after{content:"";width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .15s}
 details[open]>summary::after{transform:rotate(225deg)}
 summary:hover{background:var(--gap-soft)}
 details:target>summary{box-shadow:inset 4px 0 0 var(--link)}
 .ref{font-weight:600;font-size:14px;white-space:nowrap}
-.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{font-size:12.5px;font-weight:500;padding:1px 9px;border-radius:999px;background:var(--gap-soft);color:var(--muted);white-space:nowrap}
 .chip.passed{background:var(--pass-soft);color:var(--pass)}
 .chip.failed{background:var(--fail-soft);color:var(--fail)}
-.body{padding:4px 18px 20px 164px;font-size:15px}
+.body{padding:6px 18px 20px 142px;font-size:15px}
 .body p{margin:0 0 14px;max-width:74ch}
 .body dl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 16px;margin:0}
 .body dt{color:var(--muted)}
 .body dd{margin:0}
 .empty{display:none;padding:40px 0;color:var(--muted)}
-@media (max-width:760px){summary{grid-template-columns:18px minmax(0,1fr) 12px}summary .name{grid-column:2;grid-row:2}summary .chips{grid-column:2;grid-row:3;justify-content:flex-start}summary::after{grid-column:3;grid-row:1}.body{padding-left:18px}.body dl{grid-template-columns:1fr;gap:2px}.body dd{margin-bottom:10px}input[type=search]{margin-left:0;width:100%}.tools{position:static}}
+@media (max-width:860px){.cols{display:none}summary{grid-template-columns:minmax(0,1fr) auto 12px}summary .br{display:none}summary .ref{grid-column:1;grid-row:1}summary .verd{grid-column:2;grid-row:1}summary::after{grid-column:3;grid-row:1}summary .name,summary .chips{grid-column:1/-1}.body{padding-left:18px}.body dl{grid-template-columns:1fr;gap:2px}.body dd{margin-bottom:10px}input[type=search]{margin-left:0;width:100%}.tools{position:static}}
 """
 
 MATRIX_JS = """
@@ -167,24 +194,82 @@ def page(title, current, css, body, script=""):
 </body></html>"""
 
 
-def headline(totals, total):
-    if totals["failed"]:
-        n = totals["failed"]
-        return f"{n} requirement{'s are' if n > 1 else ' is'} failing"
-    return f"{totals['passed']} of {total} requirements pass their tests"
+ICONS = {"passed": '<svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>', "failed": '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+         "": '<svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg>'}
+# the groups the test strategy (QAP section 6) requires to pass before the framework baseline is released
+HIGH_GROUPS = {f"SRS-F-{n:03d}" for n in (1, 2, 3, 4, 14, 18, 19, 20)}
+
+
+def exit_criteria(model):
+    """The exit criteria of the test strategy, each evaluated on the latest results: (name, rule, measured, state)."""
+    def level(key):
+        cases = [c for c in model["cases"] if c["id"].split("-")[1] == key]
+        bad = [c for c in cases if c["status"] in ("failed", "broken")]
+        good = [c for c in cases if c["status"] == "passed"]
+        return cases, good, bad
+
+    def state(cases, good, blocking):
+        if blocking:
+            return "failed"
+        return "passed" if cases and len(good) == len(cases) else ""
+
+    out = []
+    for key, name, rule in (("SMK", "Smoke", "Every case passes, otherwise no-go"), ("CTR", "Contract", "No failure")):
+        cases, good, bad = level(key)
+        out.append((name, rule, f"{len(good)} of {len(cases)} passed", state(cases, good, bad)))
+    cases, good, bad = level("INT")
+    p1 = [c for c in bad if c["prio"] == "P1"]
+    out.append(("Integration", "No failure on a P1 case", f"{len(good)} of {len(cases)} passed, {len(p1)} P1 failures",
+                "failed" if p1 else "passed" if cases and len(good) + len(bad) == len(cases) else ""))
+    cases, good, bad = level("E2E")
+    ran = len(good) + len(bad)
+    rate = 100 * len(good) // ran if ran else 0
+    out.append(("End to end", "No P1 failure, pass rate of 90% or more", f"{rate}% pass rate" if ran else "Not run",
+                "" if ran < len(cases) or not cases else "failed" if rate < 90 or any(c["prio"] == "P1" for c in bad) else "passed"))
+    cases, good, bad = level("PERF")
+    out.append(("Performance", "Errors below 1% and integrity checks exact", f"{len(good)} of {len(cases)} scenarios passed", state(cases, good, bad)))
+    high = [r for r in model["rows"] if r["group"] in HIGH_GROUPS and r["ver"].strip() != "S"]
+    ok = sum(r["state"] == "passed" for r in high)
+    out.append(("High priority requirements", "Each one covered by a passing test", f"{ok} of {len(high)} passing",
+                "failed" if any(r["state"] in ("failed", "none") for r in high) else "passed" if ok == len(high) else ""))
+    return out
 
 
 def home(model):
-    rows, totals = model["rows"], model["totals"]
-    rest = []
-    if not totals["failed"]:
-        rest.append("None are failing.")
+    rows, totals, cases = model["rows"], model["totals"], model["cases"]
+    criteria = exit_criteria(model)
+    met = sum(c[3] == "passed" for c in criteria)
+    if any(c[3] == "failed" for c in criteria):
+        gate, title = "failed", "Quality gate failed"
+    elif met == len(criteria):
+        gate, title = "passed", "Quality gate passed"
     else:
-        rest.append(f"{totals['passed']} of {len(rows)} pass.")
-    if totals["none"]:
-        rest.append(f"{totals['none']} have no test yet.")
-    if totals["untested"]:
-        rest.append(f"{totals['untested']} were not part of this run.")
+        gate, title = "", "Quality gate incomplete"
+
+    good = sum(c["status"] == "passed" for c in cases)
+    bad = sum(c["status"] in ("failed", "broken") for c in cases)
+    other = len(cases) - good - bad
+    pg, pb = 100 * good / len(cases), 100 * bad / len(cases)
+    donut = f"background:conic-gradient(var(--pass) 0 {pg:.2f}%,var(--fail) {pg:.2f}% {pg + pb:.2f}%,var(--gap) {pg + pb:.2f}% 100%)"
+
+    levels = []
+    for key, name, _ in LEVELS:
+        mine = [c for c in cases if c["id"].split("-")[1] == key]
+        g = sum(c["status"] == "passed" for c in mine)
+        f = sum(c["status"] in ("failed", "broken") for c in mine)
+        levels.append(f'<li><span>{name}</span><span class="meter"><i class="passed" style="width:{100 * g / max(len(mine), 1):.1f}%"></i><i class="failed" style="width:{100 * f / max(len(mine), 1):.1f}%"></i></span><span class="num">{g}/{len(mine)}</span></li>')
+
+    # one real requirement shown from end to end
+    linked = [r for r in rows if r["cases"] and r["rules"]]
+    eg = next((r for r in linked if r["ref"] == "SRS-F-002.3"), linked[0])
+    tc = eg["cases"][-1]
+    chain = [(model["rule_count"], "Business rules", f'{eg["rules"][-1]["ref"]}: {eg["rules"][-1]["title"]}'),
+             (len(rows), "Requirements", f'{eg["ref"]}: {eg["title"]}'),
+             (len(cases), "Test cases", f'{tc["id"]}: {tc["title"]}'),
+             (good, "Test cases passed", f'{tc["id"]}: {tc["status"] or "not run"}')]
+    chain_html = "".join(f'<li><span class="count">{n}</span><div><b>{label}</b><span class="eg" title="{e(x)}">{e(x)}</span></div></li>' for n, label, x in chain)
+
+    table = "".join(f'<tr><td><b>{e(n)}</b></td><td>{e(rule)}</td><td>{e(measured)}</td><td><span class="pill {s}">{"Met" if s == "passed" else "Not met" if s == "failed" else "Not measured"}</span></td></tr>' for n, rule, measured, s in criteria)
 
     blocks = []
     for g in model["groups"]:
@@ -194,22 +279,6 @@ def home(model):
         blocks.append(f'<div class="group"><h3>{e(g["title"])}</h3><span class="n">{passed} of {len(mine)}</span><div class="cells">{cells}</div></div>')
     legend = "".join(f'<span><i class="sq {k}"></i>{v} ({totals[k]})</span>' for k, v in STATES.items() if totals[k] or k in ("passed", "failed", "none"))
 
-    levels = []
-    for key, name, what in LEVELS:
-        cases = [c for c in model["cases"] if c["id"].split("-")[1] == key]
-        ran = [c for c in cases if c["status"]]
-        bad = sum(c["status"] in ("failed", "broken") for c in ran)
-        good = sum(c["status"] == "passed" for c in ran)
-        if bad:
-            cls, text = "failed", f"{bad} failed"
-        elif ran and good == len(cases):
-            cls, text = "passed", f"{good} of {len(cases)} passed"
-        elif ran:
-            cls, text = "", f"{good} of {len(cases)} passed"
-        else:
-            cls, text = "", "Not part of this run"
-        levels.append(f'<li><b>{name}</b><span class="what">{what}</span><span class="result {cls}">{text}</span></li>')
-
     names = {"tc-perf-01": "Listing tasks under load", "tc-perf-02": "Creating tasks at the same time"}
     perf = "".join(f"<tr><td>{e(names.get(p['case'], p['case']))}</td><td>{p['requests']:,}</td><td>{p['rate']:.0f}</td><td>{p['error_rate'] * 100:.1f}%</td></tr>" for p in model["perf"])
     perf_block = f"""<section class="block"><h2>Performance reference</h2>
@@ -217,15 +286,24 @@ def home(model):
 <div class="scroll"><table><thead><tr><th>Scenario</th><th>Requests</th><th>Requests per second</th><th>Errors</th></tr></thead><tbody>{perf}</tbody></table></div></section>""" if perf else ""
 
     body = f"""<main class="wrap">
-<div class="hero"><h1>{headline(totals, len(rows))}</h1>
-<p>{" ".join(rest)} Automated tests of the task manager Vikunja 2.8.0, last updated {e(model["updated"])}.</p></div>
-<section class="map" aria-label="Coverage map"><div class="map-head"><h2>Every requirement, one square</h2><div class="legend">{legend}</div></div>
-<div class="groups">{"".join(blocks)}</div></section>
-<section class="block"><h2>Latest run</h2><p>{len([c for c in model["cases"] if c["status"]])} of {len(model["cases"])} test cases have a result.</p><ul class="levels">{"".join(levels)}</ul></section>
-<div class="doors">
-<a class="door" href="traceability.html"><h2>Traceability matrix</h2><p>Follow any requirement from its business rule to the tests that check it and their result.</p></a>
-<a class="door" href="allure/index.html"><h2>Allure report</h2><p>Open any test to read its steps, and the screenshots and traces kept when one fails.</p></a>
+<div class="verdict"><span class="stamp {gate}">{ICONS[gate]}</span><div><h1>{title}</h1>
+<p>{met} of {len(criteria)} exit criteria met on Vikunja 2.8.0, tested {e(model["updated"])}.</p></div></div>
+<div class="panels">
+<section class="panel"><h2>Traceability</h2><p>Every test leads back to a requirement and the business rule behind it.</p>
+<ol class="chain">{chain_html}</ol>
+<div class="meter"><i class="passed" style="width:{100 * totals["passed"] / len(rows):.1f}%"></i><i class="failed" style="width:{100 * totals["failed"] / len(rows):.1f}%"></i></div>
+<p class="coverage">{totals["passed"]} of {len(rows)} requirements passing, {totals["failed"]} failing, {totals["none"]} without a test</p>
+<a class="cta" href="traceability.html">Open the traceability matrix</a></section>
+<section class="panel"><h2>Allure report</h2><p>Each test with its steps, and the evidence kept when one fails.</p>
+<div class="run"><div class="donut" style="{donut}" role="img" aria-label="{good} of {len(cases)} test cases passed"><div><b>{100 * good // len(cases)}%</b><span>passed</span></div></div>
+<ul class="counts"><li><i class="sq passed"></i>{good} passed</li><li><i class="sq failed"></i>{bad} failed</li><li><i class="sq untested"></i>{other} not run</li></ul></div>
+<ul class="levels">{"".join(levels)}</ul>
+<a class="cta" href="allure/index.html">Open the Allure report</a></section>
 </div>
+<section class="block"><h2>Exit criteria</h2><p>The conditions set in the test strategy before testing started, checked against the latest run.</p>
+<div class="scroll"><table><thead><tr><th>Level</th><th>Criterion</th><th>Measured</th><th>Status</th></tr></thead><tbody>{table}</tbody></table></div></section>
+<section class="block"><h2>Requirement coverage</h2><p>One square per requirement. Select a square to open it in the matrix.</p>
+<div class="map"><div class="legend">{legend}</div><div class="groups">{"".join(blocks)}</div></div></section>
 {perf_block}
 </main>"""
     return page("Vikunja QA framework: test results", "index.html", HOME_CSS, body)
@@ -246,10 +324,12 @@ def matrix(model):
             rules = "<br>".join(f"{e(b['ref'])}: {e(b['title'])}" for b in r["rules"]) or "Client contract"
             defects = "<br>".join(f"{e(d['id'])} ({e(d['status'].lower())}): {e(d['title'])}" for d in r["defects"])
             defect_row = f"<dt>Known defects</dt><dd>{defects}</dd>" if defects else ""
-            items.append(f"""<details id="{e(r["ref"])}" data-state="{r["state"]}"><summary><span class="sq {r["state"]}" role="img" aria-label="{STATES[r["state"]]}"></span><span class="ref">{e(r["ref"])}</span><span class="name">{e(r["title"])}</span><span class="chips">{chips}</span></summary>
+            brs = ", ".join(b["ref"] for b in r["rules"]) or "Contract"
+            word = {"passed": "Pass", "failed": "Fail", "untested": "Not run", "none": "No test"}[r["state"]]
+            items.append(f"""<details id="{e(r["ref"])}" data-state="{r["state"]}"><summary><span class="br">{e(brs)}</span><span class="ref">{e(r["ref"])}</span><span class="name">{e(r["title"])}</span><span class="chips">{chips}</span><span class="verd {r["state"]}">{word}</span></summary>
 <div class="body">{prose(r["description"])}<dl><dt>Business rule</dt><dd>{rules}</dd><dt>Tests</dt><dd>{tests}</dd>{defect_row}</dl></div></details>""")
         passed = sum(r["state"] == "passed" for r in mine)
-        sections.append(f'<section class="grp"><div class="grp-head"><h2>{e(g["title"])}</h2><span>{e(g["id"]) if g["id"] != "NF" else ""}</span><span class="n">{passed} of {len(mine)} passing</span></div><div class="rows">{"".join(items)}</div></section>')
+        sections.append(f'<section class="grp"><div class="grp-head"><h2>{e(g["title"])}</h2><span>{e(g["id"]) if g["id"] != "NF" else ""}</span><span class="n">{passed} of {len(mine)} passing</span></div><div class="rows"><div class="cols" aria-hidden="true"><span>Business rule</span><span>Requirement</span><span>Title</span><span>Test cases</span><span>Result</span></div>{"".join(items)}</div></section>')
     body = f"""<main><div class="wrap intro"><h1>Traceability matrix</h1>
 <p>Each requirement with the business rule it comes from, the tests that check it and their latest result. Open a row to read the requirement. Updated {e(model["updated"])}.</p></div>
 <div class="tools"><div class="wrap"><div class="filters" role="group" aria-label="Filter by result">{buttons}</div><input type="search" id="q" placeholder="Search a requirement, rule or test" aria-label="Search requirements"></div></div>
