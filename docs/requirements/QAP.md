@@ -123,7 +123,7 @@ Distribution: 4 smoke, 4 contract, 17 integration, 3 end to end, 2 performance (
 ## 9. Reporting and traceability
 - **Chain:** business rule (BR) to requirement clause (SRS) to test case (TC) to result to defect (D).
 - **Test management:** SquashTM holds the requirements (imported from the SRS), the test cases and a campaign with one iteration per pushed run, named after its gate; a reporter run from the local stack pushes success or failure per test case identifier.
-- **Reports:** Allure per run, with severity, feature and story labels, a quality-gate widget and a landing page; history is kept between nightly runs. In CI the report is attached to the run; it is published to GitHub Pages once the repository is public. Locally the report server serves it.
+- **Reports:** Allure per run, with severity, feature and story labels, a quality-gate widget and a landing page; history is kept between nightly runs. In CI the report is attached to the run; the nightly report is also published to GitHub Pages. Locally the report server serves it.
 - **Matrix:** a traceability matrix is generated from the test metadata (requirement to test case to latest result to defect) and published with each run.
 - **Coverage:** requirement coverage (clauses with at least one passing test) is the primary metric; line coverage is not applicable (black-box target).
 

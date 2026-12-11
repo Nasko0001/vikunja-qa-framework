@@ -64,7 +64,7 @@ A private repository on the free plan cannot enforce a required check, so nothin
 ## 7. Reports
 - Artifact per run: Allure report and traceability matrix, kept 7 days (the free storage is 500 MB; one report is about 18 MB before compression).
 - The Allure history file is carried between nightly runs through the cache, so trends are visible.
-- When the repository is public, the nightly publishes the report to GitHub Pages and the README shows the status badges.
+- The nightly publishes the report to GitHub Pages, also when a test failed, and the README links to it and shows the status badges.
 - SquashTM and MantisBT are not reachable from the runner: results are pushed to them from the local stack, from a downloaded run.
 
 ## 8. Performance baseline for the runner
@@ -72,7 +72,7 @@ The local baselines do not apply to a runner. The first 7 nightly runs apply onl
 
 ## 9. Security
 - No repository secret is needed. All passwords are generated in the run and die with it.
-- Workflow token limited to read access; the Pages job, added later, gets only what publication needs.
+- Workflow token limited to read access; only the job that publishes the report may write to GitHub Pages.
 - Third-party actions pinned to a commit.
 
 ## 10. Cost estimate

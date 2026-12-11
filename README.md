@@ -3,6 +3,8 @@
 [![Main](https://github.com/Nasko0001/vikunja-qa-framework/actions/workflows/main.yml/badge.svg)](https://github.com/Nasko0001/vikunja-qa-framework/actions/workflows/main.yml)
 [![Nightly](https://github.com/Nasko0001/vikunja-qa-framework/actions/workflows/nightly.yml/badge.svg)](https://github.com/Nasko0001/vikunja-qa-framework/actions/workflows/nightly.yml)
 
+**[Open the latest test report](https://nasko0001.github.io/vikunja-qa-framework/)**: results of last night's run, with the traceability matrix.
+
 A complete test project for [Vikunja](https://vikunja.io) 2.8.0, an open-source task manager: from exploring the application, through written requirements and test design, to automated tests that run every night. Every test traces back to a requirement, and every requirement to a business rule.
 
 ## At a glance
